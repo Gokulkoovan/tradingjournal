@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradeLog Pro — Daily Journal</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #080b0e;
+    --surface: #0f1318;
+    --surface2: #161b22;
+    --surface3: #1c2230;
+    --border: #1e2735;
+    --border2: #252f40;
+    --accent: #00e5a0;
+    --accent-dim: rgba(0,229,160,0.08);
+    --accent2: #ff4d6d;
+    --accent2-dim: rgba(255,77,109,0.08);
+    --accent3: #ffd166;
+    --accent4: #7c6af7;
+    --text: #dce8f0;
+    --muted: #3a4a5c;
+    --muted2: #5a7080;
+    --muted3: #8a9bb0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    font-size: 14px;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse 80% 50% at 20% 0%, rgba(0,229,160,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 40% at 80% 100%, rgba(124,106,247,0.04) 0%, transparent 60%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 32px; height: 60px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0;
+    background: rgba(8,11,14,0.95);
+    backdrop-filter: blur(16px);
+    z-index: 200;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px; letter-spacing: 4px;
+    color: var(--accent);
+    text-shadow: 0 0 24px rgba(0,229,160,0.25);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .logo-pro {
+    font-size: 9px; letter-spacing: 2px;
+    background: var(--accent); color: #080b0e;
+    padding: 2px 6px; border-radius: 2px;
+    font-family: 'DM Mono', monospace; font-weight: 500;
+    vertical-align: middle; margin-top: -4px;
+  }
+
+  nav { display: flex; gap: 2px; }
+  .nav-btn {
+    background: none; border: none; color: var(--muted3);
+    padding: 6px 18px; border-radius: 4px; cursor: pointer;
+    font-family: 'DM Mono', monospace; font-size: 11px;
+    letter-spacing: 1.5px; text-transform: uppercase;
+    transition: all 0.2s; position: relative;
+  }
+  .nav-btn:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .nav-btn.active { color: var(--accent); }
+  .nav-btn.active::after {
+    content: ''; position: absolute; bottom: -1px; left: 18px; right: 18px;
+    height: 1px; background: var(--accent);
+  }
+
+  .header-right { display: flex; align-items: center; gap: 12px; }
+
+  /* ─── BROKER BAR ─── */
+  .broker-bar {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 0 32px; display: flex; align-items: center; gap: 8px;
+    height: 46px; position: sticky; top: 60px; z-index: 190;
+    backdrop-filter: blur(12px); overflow-x: auto;
+  }
+  .broker-bar::-webkit-scrollbar { height: 0; }
+  .broker-bar-label {
+    font-family: 'DM Mono', monospace; font-size: 9px;
+    letter-spacing: 2px; text-transform: uppercase; color: var(--muted);
+    white-space: nowrap; margin-right: 4px; flex-shrink: 0;
+  }
+  .broker-tab {
+    display: flex; align-items: center; gap: 7px;
+    padding: 5px 14px; border-radius: 5px;
+    border: 1px solid var(--border); background: none;
+    cursor: pointer; transition: all 0.18s; white-space: nowrap;
+    flex-shrink: 0; position: relative; overflow: hidden;
+  }
+  .broker-tab::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 3px; background: var(--bc, var(--accent)); opacity: 0;
+    transition: opacity 0.18s;
+  }
+  .broker-tab:hover { border-color: var(--border2); background: rgba(255,255,255,0.02); }
+  .broker-tab:hover::before { opacity: 0.5; }
+  .broker-tab.active { background: rgba(255,255,255,0.04); border-color: var(--bc, var(--accent)); }
+  .broker-tab.active::before { opacity: 1; }
+  .broker-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--bc, var(--accent)); flex-shrink: 0;
+  }
+  .broker-name {
+    font-family: 'DM Mono', monospace; font-size: 11px;
+    letter-spacing: 0.5px; color: var(--text);
+  }
+  .broker-tab.active .broker-name { color: var(--bc, var(--accent)); }
+  .broker-pnl {
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    color: var(--muted2); margin-left: 2px;
+  }
+  .broker-tab.active .broker-pnl { opacity: 1; }
+  .broker-del {
+    width: 14px; height: 14px; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: rgba(255,77,109,0.15); color: var(--accent2);
+    font-size: 9px; cursor: pointer; opacity: 0; transition: opacity 0.15s;
+    border: none; flex-shrink: 0;
+  }
+  .broker-tab:hover .broker-del { opacity: 1; }
+  .broker-add-btn {
+    display: flex; align-items: center; gap: 5px;
+    padding: 5px 12px; border-radius: 5px;
+    border: 1px dashed var(--border); background: none;
+    cursor: pointer; transition: all 0.18s; white-space: nowrap; flex-shrink: 0;
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    letter-spacing: 1px; color: var(--muted2);
+  }
+  .broker-add-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .broker-divider { width: 1px; height: 22px; background: var(--border); flex-shrink: 0; margin: 0 4px; }
+
+  /* Broker Modal */
+  .broker-modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px); z-index: 600;
+    display: none; align-items: center; justify-content: center;
+  }
+  .broker-modal.open { display: flex; }
+  .broker-modal-box {
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 12px; padding: 28px; width: 440px;
+    max-width: 95vw; animation: fadeUp 0.22s ease;
+  }
+  .broker-modal-title {
+    font-family: 'Bebas Neue', sans-serif; font-size: 20px;
+    letter-spacing: 3px; margin-bottom: 20px; color: var(--accent);
+  }
+  .color-palette {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px;
+  }
+  .color-swatch {
+    width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent; transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .color-swatch:hover { transform: scale(1.15); }
+  .color-swatch.selected { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg); }
+
+  /* Broker stats in analytics */
+  .broker-analytics-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr));
+    gap: 12px; margin-bottom: 20px;
+  }
+  .broker-stat-card {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px; position: relative; overflow: hidden;
+  }
+  .broker-stat-card::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 3px; background: var(--bc);
+  }
+  .broker-stat-name {
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    letter-spacing: 1px; color: var(--muted2); margin-bottom: 6px;
+  }
+  .broker-stat-pnl {
+    font-family: 'Bebas Neue', sans-serif; font-size: 28px;
+    letter-spacing: 1px; line-height: 1;
+  }
+  .broker-stat-sub {
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    color: var(--muted2); margin-top: 4px;
+  }
+
+  .date-pill {
+    font-family: 'DM Mono', monospace; font-size: 11px;
+    color: var(--muted2); letter-spacing: 1px;
+    padding: 4px 10px; border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+
+  .btn-export {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 16px;
+    background: rgba(0,229,160,0.1); border: 1px solid rgba(0,229,160,0.3);
+    color: var(--accent); border-radius: 4px; cursor: pointer;
+    font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+  .btn-export:hover {
+    background: rgba(0,229,160,0.18); border-color: var(--accent);
+    box-shadow: 0 0 16px rgba(0,229,160,0.15);
+  }
+
+  /* ─── PAGES ─── */
+  .page { display: none; position: relative; z-index: 1; }
+  .page.active { display: block; }
+
+  main { max-width: 1440px; margin: 0 auto; padding: 28px 32px; }
+
+  /* ─── STATS ROW ─── */
+  .stats-row {
+    display: grid; grid-template-columns: repeat(6, 1fr);
+    gap: 12px; margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 18px 16px;
+    position: relative; overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+    animation: fadeUp 0.4s ease both;
+  }
+  .stat-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .stat-card::before {
+    content: ''; position: absolute;
+    bottom: 0; left: 0; right: 0; height: 2px;
+    background: var(--c, var(--accent));
+  }
+  .stat-label {
+    font-family: 'DM Mono', monospace; font-size: 9px;
+    letter-spacing: 2px; text-transform: uppercase;
+    color: var(--muted2); margin-bottom: 8px;
+  }
+  .stat-value {
+    font-family: 'Bebas Neue', sans-serif; font-size: 30px;
+    letter-spacing: 1px; line-height: 1;
+  }
+  .stat-sub { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted2); margin-top: 4px; }
+  .green { color: var(--accent); }
+  .red { color: var(--accent2); }
+  .gold { color: var(--accent3); }
+  .purple { color: var(--accent4); }
+
+  /* ─── LAYOUT ─── */
+  .layout { display: grid; grid-template-columns: 1fr 360px; gap: 20px; }
+
+  /* ─── FORM ─── */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 22px;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif; font-size: 16px;
+    letter-spacing: 3px; color: var(--muted2); margin-bottom: 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  .form-row { display: grid; gap: 10px; margin-bottom: 10px; }
+  .cols-2 { grid-template-columns: 1fr 1fr; }
+  .cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .cols-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .cols-5 { grid-template-columns: 1fr 1fr 1fr 1fr 1fr; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label {
+    font-family: 'DM Mono', monospace; font-size: 9px;
+    letter-spacing: 2px; text-transform: uppercase; color: var(--muted2);
+  }
+  .field input, .field select, .field textarea {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); border-radius: 5px; padding: 9px 11px;
+    font-family: 'DM Mono', monospace; font-size: 12px;
+    transition: border-color 0.2s, box-shadow 0.2s; outline: none;
+    -webkit-appearance: none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,229,160,0.08);
+  }
+  .field textarea { resize: vertical; min-height: 60px; line-height: 1.5; }
+  .field select option { background: var(--surface2); }
+  input[type="range"] {
+    padding: 0; height: 4px; cursor: pointer;
+    accent-color: var(--accent);
+  }
+
+  .dir-toggle { display: flex; }
+  .dir-btn {
+    flex: 1; padding: 9px; background: var(--bg);
+    border: 1px solid var(--border); color: var(--muted2);
+    cursor: pointer; font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 1px; transition: all 0.15s;
+  }
+  .dir-btn:first-child { border-radius: 5px 0 0 5px; }
+  .dir-btn:last-child { border-radius: 0 5px 5px 0; margin-left: -1px; }
+  .dir-btn.active-long { background: rgba(0,229,160,0.1); color: var(--accent); border-color: var(--accent); z-index: 1; }
+  .dir-btn.active-short { background: rgba(255,77,109,0.1); color: var(--accent2); border-color: var(--accent2); z-index: 1; }
+
+  .rr-display {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 5px; padding: 9px 11px;
+    font-family: 'Bebas Neue', sans-serif; font-size: 20px;
+    letter-spacing: 2px; color: var(--accent3);
+    text-align: center;
+  }
+
+  .btn-log {
+    width: 100%; padding: 13px; background: var(--accent);
+    color: #080b0e; border: none; border-radius: 6px;
+    font-family: 'Bebas Neue', sans-serif; font-size: 18px;
+    letter-spacing: 4px; cursor: pointer; margin-top: 6px;
+    transition: all 0.2s;
+  }
+  .btn-log:hover { background: #00ffb3; box-shadow: 0 0 24px rgba(0,229,160,0.3); transform: translateY(-1px); }
+  .btn-log:active { transform: translateY(0); }
+
+  /* Confidence slider */
+  .confidence-row { display: flex; align-items: center; gap: 10px; }
+  .confidence-row input { flex: 1; }
+  .conf-val {
+    font-family: 'Bebas Neue', sans-serif; font-size: 22px;
+    color: var(--accent3); min-width: 36px; text-align: right;
+  }
+
+  /* ─── TRADES TABLE ─── */
+  .trades-wrap { overflow-x: auto; }
+  .trades-table { width: 100%; border-collapse: collapse; min-width: 900px; }
+  .trades-table th {
+    font-family: 'DM Mono', monospace; font-size: 9px;
+    letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted);
+    padding: 10px 12px; background: var(--surface2);
+    border-bottom: 1px solid var(--border); text-align: left;
+    cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  .trades-table th:hover { color: var(--muted3); }
+  .trades-table th.sort-asc::after { content: ' ↑'; color: var(--accent); }
+  .trades-table th.sort-desc::after { content: ' ↓'; color: var(--accent); }
+
+  .trades-table td {
+    padding: 12px; border-bottom: 1px solid rgba(30,37,53,0.5);
+    font-family: 'DM Mono', monospace; font-size: 12px;
+    vertical-align: middle;
+  }
+  .tr-row { transition: background 0.15s; animation: fadeUp 0.25s ease both; }
+  .tr-row:hover { background: rgba(255,255,255,0.015); }
+  .tr-row:hover .row-actions { opacity: 1; }
+
+  .badge {
+    display: inline-flex; align-items: center;
+    padding: 2px 8px; border-radius: 3px;
+    font-size: 10px; font-weight: 500; letter-spacing: 1px;
+    font-family: 'DM Mono', monospace;
+  }
+  .badge.long { background: var(--accent-dim); color: var(--accent); }
+  .badge.short { background: var(--accent2-dim); color: var(--accent2); }
+  .badge.open { background: rgba(255,209,102,0.1); color: var(--accent3); }
+
+  .pnl-cell { font-weight: 500; }
+  .pnl-cell.pos { color: var(--accent); }
+  .pnl-cell.neg { color: var(--accent2); }
+
+  .ticker-cell { font-size: 13px; font-weight: 500; letter-spacing: 1px; color: var(--text); }
+
+  .row-actions { opacity: 0; display: flex; gap: 4px; transition: opacity 0.15s; }
+  .btn-sm {
+    padding: 4px 8px; border-radius: 3px; cursor: pointer;
+    font-family: 'DM Mono', monospace; font-size: 10px; border: 1px solid transparent;
+    transition: all 0.15s; background: none;
+  }
+  .btn-edit { color: var(--muted2); }
+  .btn-edit:hover { border-color: var(--accent4); color: var(--accent4); background: rgba(124,106,247,0.05); }
+  .btn-del { color: var(--muted2); }
+  .btn-del:hover { border-color: var(--accent2); color: var(--accent2); background: var(--accent2-dim); }
+
+  .stars { color: var(--accent3); letter-spacing: -2px; font-size: 11px; }
+
+  .empty-state {
+    text-align: center; padding: 56px 20px;
+    color: var(--muted); font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 1px;
+  }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.25; }
+
+  /* ─── RIGHT PANEL ─── */
+  .right-col { display: flex; flex-direction: column; gap: 16px; }
+
+  /* Equity curve */
+  .mini-chart { height: 90px; margin-top: 10px; }
+  .mini-chart svg { width: 100%; height: 100%; }
+
+  /* Emotion */
+  .emo-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 6px; }
+  .emo-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 8px 4px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; cursor: pointer; transition: all 0.15s;
+  }
+  .emo-btn:hover { border-color: var(--border2); transform: translateY(-1px); }
+  .emo-btn.sel { border-color: var(--accent); background: var(--accent-dim); }
+  .emo-btn .ei { font-size: 18px; }
+  .emo-btn .el { font-size: 8px; font-family: 'DM Mono', monospace; color: var(--muted2); letter-spacing: 0.5px; margin-top: 1px; }
+
+  /* Checklist */
+  .checklist { display: flex; flex-direction: column; gap: 8px; }
+  .check-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 5px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .check-item:hover { border-color: var(--border2); }
+  .check-item.checked { border-color: rgba(0,229,160,0.3); background: var(--accent-dim); }
+  .check-box {
+    width: 16px; height: 16px; border: 1px solid var(--border);
+    border-radius: 3px; flex-shrink: 0; display: flex;
+    align-items: center; justify-content: center; font-size: 10px;
+    transition: all 0.15s;
+  }
+  .check-item.checked .check-box { background: var(--accent); border-color: var(--accent); color: #080b0e; }
+  .check-label { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted3); }
+  .check-item.checked .check-label { color: var(--accent); }
+
+  /* ─── ANALYTICS PAGE ─── */
+  .analytics-top { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 20px; }
+  .analytics-mid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .analytics-bot { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+  .big-chart { height: 200px; position: relative; }
+  .big-chart svg { width: 100%; height: 100%; }
+
+  .heatmap-grid {
+    display: grid; grid-template-columns: repeat(7,1fr);
+    gap: 4px; margin-top: 12px;
+  }
+  .heatmap-day {
+    aspect-ratio: 1; border-radius: 3px;
+    background: var(--surface2);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace; font-size: 8px; color: var(--muted);
+    transition: all 0.2s; cursor: default;
+    position: relative;
+  }
+  .heatmap-day:hover::after {
+    content: attr(data-tip);
+    position: absolute; bottom: calc(100% + 4px); left: 50%;
+    transform: translateX(-50%); background: var(--surface3);
+    border: 1px solid var(--border); padding: 4px 8px;
+    border-radius: 4px; font-size: 10px; color: var(--text);
+    white-space: nowrap; z-index: 10; pointer-events: none;
+  }
+  .heatmap-day.profit { background: rgba(0,229,160,0.6); color: #080b0e; font-weight: 600; }
+  .heatmap-day.loss { background: rgba(255,77,109,0.5); color: #fff; font-weight: 600; }
+  .heatmap-day.break { background: rgba(255,209,102,0.3); }
+  .heatmap-label { font-family: 'DM Mono', monospace; font-size: 8px; color: var(--muted); text-align: center; padding: 2px; }
+
+  .win-bar { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; margin: 10px 0 6px; }
+  .win-fill { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.8s ease; }
+  .bar-labels { display: flex; justify-content: space-between; font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted2); }
+
+  .setup-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+  .setup-row { display: flex; align-items: center; gap: 8px; }
+  .setup-name { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted3); width: 100px; flex-shrink: 0; }
+  .setup-bar-wrap { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .setup-bar { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+  .setup-val { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted2); width: 50px; text-align: right; flex-shrink: 0; }
+
+  .streak-display {
+    text-align: center; padding: 16px;
+    font-family: 'Bebas Neue', sans-serif; font-size: 56px; letter-spacing: 2px;
+  }
+  .streak-label { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 2px; color: var(--muted2); }
+
+  .table-sm { width: 100%; border-collapse: collapse; }
+  .table-sm th { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); padding: 6px 0; border-bottom: 1px solid var(--border); text-align: left; }
+  .table-sm td { font-family: 'DM Mono', monospace; font-size: 11px; padding: 8px 0; border-bottom: 1px solid rgba(30,37,53,0.4); }
+
+  /* Month filter */
+  .filter-row { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; flex-wrap: wrap; }
+  .filter-btn {
+    padding: 5px 12px; background: none; border: 1px solid var(--border);
+    color: var(--muted2); border-radius: 4px; cursor: pointer;
+    font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1px;
+    transition: all 0.15s;
+  }
+  .filter-btn:hover { border-color: var(--border2); color: var(--text); }
+  .filter-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .filter-input {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 5px 10px; border-radius: 4px;
+    font-family: 'DM Mono', monospace; font-size: 11px; outline: none;
+  }
+  .filter-input:focus { border-color: var(--accent); }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px); z-index: 500;
+    display: none; align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: 12px; padding: 28px; width: 600px;
+    max-width: 95vw; max-height: 90vh; overflow-y: auto;
+    animation: fadeUp 0.25s ease;
+  }
+  .modal-title {
+    font-family: 'Bebas Neue', sans-serif; font-size: 22px;
+    letter-spacing: 3px; margin-bottom: 20px; color: var(--accent);
+  }
+  .modal-footer { display: flex; gap: 10px; margin-top: 16px; }
+  .btn-primary {
+    flex: 1; padding: 11px; background: var(--accent); color: #080b0e;
+    border: none; border-radius: 5px; font-family: 'Bebas Neue', sans-serif;
+    font-size: 16px; letter-spacing: 3px; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-primary:hover { background: #00ffb3; }
+  .btn-secondary {
+    padding: 11px 20px; background: none; border: 1px solid var(--border);
+    color: var(--muted3); border-radius: 5px; font-family: 'DM Mono', monospace;
+    font-size: 12px; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-secondary:hover { border-color: var(--border2); color: var(--text); }
+
+  /* ─── RISK CALCULATOR ─── */
+  .risk-calc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .risk-result {
+    grid-column: 1/-1; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 14px; text-align: center;
+  }
+  .risk-result-val {
+    font-family: 'Bebas Neue', sans-serif; font-size: 42px;
+    letter-spacing: 2px; color: var(--accent3);
+  }
+  .risk-result-label { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted2); letter-spacing: 1.5px; }
+
+  /* ─── IMPORT/EXPORT ─── */
+  .export-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .export-card {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 18px; text-align: center; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .export-card:hover { border-color: var(--accent); background: var(--accent-dim); transform: translateY(-2px); }
+  .export-icon { font-size: 28px; margin-bottom: 8px; }
+  .export-label { font-family: 'Bebas Neue', sans-serif; font-size: 14px; letter-spacing: 2px; color: var(--text); }
+  .export-sub { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted2); margin-top: 3px; }
+
+  /* ─── NOTIFICATIONS ─── */
+  .notif {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface3); border: 1px solid var(--border2);
+    border-radius: 8px; padding: 14px 20px;
+    font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text);
+    z-index: 999; transform: translateY(80px); opacity: 0;
+    transition: all 0.3s; display: flex; align-items: center; gap: 10px;
+    max-width: 320px;
+  }
+  .notif.show { transform: translateY(0); opacity: 1; }
+  .notif.success { border-color: rgba(0,229,160,0.4); }
+  .notif.error { border-color: rgba(255,77,109,0.4); }
+  .notif-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .notif.success .notif-dot { background: var(--accent); }
+  .notif.error .notif-dot { background: var(--accent2); }
+
+  /* ─── PROGRESS RINGS ─── */
+  .ring-row { display: flex; gap: 20px; justify-content: center; margin-top: 12px; }
+  .ring-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .ring-label { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--muted2); letter-spacing: 1px; }
+  svg.ring { width: 70px; height: 70px; }
+  .ring-bg { fill: none; stroke: var(--surface2); stroke-width: 6; }
+  .ring-fill { fill: none; stroke-width: 6; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset 1s ease; }
+  .ring-text { font-family: 'Bebas Neue', sans-serif; font-size: 14px; fill: var(--text); text-anchor: middle; dominant-baseline: middle; }
+
+  /* ─── ANIMATIONS ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  /* ─── TAGS ─── */
+  .tags-wrap { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tag {
+    padding: 2px 8px; background: rgba(124,106,247,0.1);
+    border: 1px solid rgba(124,106,247,0.2); border-radius: 20px;
+    font-family: 'DM Mono', monospace; font-size: 10px; color: var(--accent4);
+  }
+
+  /* ─── OPEN TRADE badge ─── */
+  .open-trade-row { background: rgba(255,209,102,0.03); }
+  .open-trade-row:hover { background: rgba(255,209,102,0.05); }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">Trade<span style="color:var(--text)">Log</span> <span class="logo-pro">PRO</span></div>
+  <nav>
+    <button class="nav-btn active" onclick="showPage('journal',this)">Journal</button>
+    <button class="nav-btn" onclick="showPage('analytics',this)">Analytics</button>
+    <button class="nav-btn" onclick="showPage('risk',this)">Risk Calc</button>
+    <button class="nav-btn" onclick="showPage('export',this)">Export</button>
+  </nav>
+  <div class="header-right">
+    <div class="date-pill" id="hdrDate"></div>
+    <button class="btn-export" onclick="exportExcel()">
+      <span>⬇</span> EXCEL
+    </button>
+  </div>
+</header>
+
+<!-- Broker Bar -->
+<div class="broker-bar" id="brokerBar">
+  <span class="broker-bar-label">BROKER</span>
+  <div id="brokerTabs" style="display:flex;gap:8px;align-items:center"></div>
+  <div class="broker-divider"></div>
+  <button class="broker-add-btn" onclick="openBrokerModal()">+ ADD BROKER</button>
+</div>
+
+<main>
+  <!-- ═══════ JOURNAL PAGE ═══════ -->
+  <div class="page active" id="page-journal">
+    <div class="stats-row" id="statsRow"></div>
+
+    <div class="layout">
+      <!-- Left -->
+      <div>
+        <!-- Log Form -->
+        <div class="card" style="margin-bottom:18px;animation-delay:0.05s">
+          <div class="section-title">LOG TRADE</div>
+          <div class="form-row" style="display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr 1fr 1fr;gap:10px;margin-bottom:10px">
+            <div class="field">
+              <label>Broker</label>
+              <select id="f_broker" style="border-left:3px solid var(--accent)">
+                <option value="">All Brokers</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Ticker</label>
+              <input id="f_ticker" type="text" placeholder="AAPL" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()">
+            </div>
+            <div class="field">
+              <label>Direction</label>
+              <div class="dir-toggle">
+                <button class="dir-btn active-long" id="btnL" onclick="setDir('long')">LONG</button>
+                <button class="dir-btn" id="btnS" onclick="setDir('short')">SHORT</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Entry $</label>
+              <input id="f_entry" type="number" placeholder="0.00" step="0.01" oninput="calcRR()">
+            </div>
+            <div class="field">
+              <label>Stop Loss $</label>
+              <input id="f_stop" type="number" placeholder="0.00" step="0.01" oninput="calcRR()">
+            </div>
+            <div class="field">
+              <label>Target $</label>
+              <input id="f_target" type="number" placeholder="0.00" step="0.01" oninput="calcRR()">
+            </div>
+          </div>
+          <div class="form-row cols-5">
+            <div class="field">
+              <label>Exit Price $</label>
+              <input id="f_exit" type="number" placeholder="0.00" step="0.01">
+            </div>
+            <div class="field">
+              <label>Qty / Shares</label>
+              <input id="f_qty" type="number" placeholder="100">
+            </div>
+            <div class="field">
+              <label>Setup</label>
+              <select id="f_setup">
+                <option value="">— Select —</option>
+                <option>Breakout</option><option>Pullback</option><option>Reversal</option>
+                <option>Trend Follow</option><option>Gap & Go</option><option>VWAP Reclaim</option>
+                <option>Support/Resistance</option><option>Options Play</option>
+                <option>News Catalyst</option><option>Scalp</option><option>Earnings Play</option><option>Other</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Timeframe</label>
+              <select id="f_tf">
+                <option>1m</option><option>3m</option><option>5m</option>
+                <option>15m</option><option>30m</option><option>1H</option>
+                <option>4H</option><option>Daily</option><option>Swing</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>R:R Ratio</label>
+              <div class="rr-display" id="rrDisplay">—</div>
+            </div>
+          </div>
+          <div class="form-row cols-4">
+            <div class="field">
+              <label>Date</label>
+              <input id="f_date" type="date">
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="f_status">
+                <option value="closed">Closed</option>
+                <option value="open">Open / Active</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Confidence (1–10)</label>
+              <div class="confidence-row">
+                <input type="range" id="f_conf" min="1" max="10" value="5" oninput="document.getElementById('confVal').textContent=this.value">
+                <span class="conf-val" id="confVal">5</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>Rating (1–5 ★)</label>
+              <select id="f_rating">
+                <option value="1">★ Poor</option>
+                <option value="2">★★ Below Avg</option>
+                <option value="3" selected>★★★ Average</option>
+                <option value="4">★★★★ Good</option>
+                <option value="5">★★★★★ Excellent</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row cols-2">
+            <div class="field">
+              <label>Trade Thesis</label>
+              <textarea id="f_notes" placeholder="Why this trade? What's your edge? Key levels..."></textarea>
+            </div>
+            <div class="field">
+              <label>Lessons / Mistakes</label>
+              <textarea id="f_lessons" placeholder="Execution errors, psychological mistakes, improvements..."></textarea>
+            </div>
+          </div>
+          <div class="form-row" style="grid-template-columns:1fr">
+            <div class="field">
+              <label>Tags (comma separated)</label>
+              <input id="f_tags" type="text" placeholder="earnings, momentum, sector rotation...">
+            </div>
+          </div>
+          <button class="btn-log" onclick="addTrade()">+ LOG TRADE</button>
+        </div>
+
+        <!-- Filter row -->
+        <div class="filter-row">
+          <button class="filter-btn active" onclick="setFilter('all',this)">ALL</button>
+          <button class="filter-btn" onclick="setFilter('today',this)">TODAY</button>
+          <button class="filter-btn" onclick="setFilter('week',this)">THIS WEEK</button>
+          <button class="filter-btn" onclick="setFilter('month',this)">THIS MONTH</button>
+          <button class="filter-btn" onclick="setFilter('open',this)">OPEN</button>
+          <input class="filter-input" id="searchInput" type="text" placeholder="Search ticker..." oninput="render()">
+          <div style="margin-left:auto;font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2)" id="tradeCount"></div>
+        </div>
+
+        <!-- Trades table -->
+        <div class="card" style="padding:0;overflow:hidden;animation-delay:0.1s">
+          <div class="trades-wrap">
+            <table class="trades-table">
+              <thead>
+                <tr>
+                  <th onclick="sortBy('date')">Date</th>
+                  <th>Broker</th>
+                  <th onclick="sortBy('ticker')">Ticker</th>
+                  <th>Dir</th>
+                  <th onclick="sortBy('entry')">Entry</th>
+                  <th>Exit</th>
+                  <th>Stop</th>
+                  <th onclick="sortBy('qty')">Qty</th>
+                  <th onclick="sortBy('pnl')">P&L $</th>
+                  <th onclick="sortBy('pnlpct')">P&L %</th>
+                  <th>Setup</th>
+                  <th onclick="sortBy('conf')">Conf</th>
+                  <th>Rating</th>
+                  <th>Tags</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="tradesTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Panel -->
+      <div class="right-col">
+        <!-- Equity curve -->
+        <div class="card" style="animation-delay:0.08s">
+          <div class="section-title">EQUITY CURVE</div>
+          <div class="mini-chart">
+            <svg id="eqSvg" viewBox="0 0 340 90" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="eg" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#00e5a0" stop-opacity="0.3"/>
+                  <stop offset="100%" stop-color="#00e5a0" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path id="eqArea" fill="url(#eg)"/>
+              <path id="eqLine" fill="none" stroke="#00e5a0" stroke-width="1.5"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Daily Notes -->
+        <div class="card" style="animation-delay:0.12s">
+          <div class="section-title">DAILY NOTES</div>
+          <textarea id="dailyNotes" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:10px;font-family:'DM Sans',sans-serif;font-size:13px;outline:none;resize:none;height:110px;line-height:1.5;transition:border-color 0.2s" placeholder="Market conditions, key levels, session summary..." onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"></textarea>
+          <button onclick="saveDailyNotes()" style="margin-top:8px;padding:6px 14px;background:none;border:1px solid var(--border);color:var(--muted2);border-radius:4px;cursor:pointer;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1px;transition:all 0.2s" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted2)'">SAVE NOTES</button>
+        </div>
+
+        <!-- Mental State -->
+        <div class="card" style="animation-delay:0.14s">
+          <div class="section-title">MENTAL STATE</div>
+          <div class="emo-grid">
+            <button class="emo-btn" onclick="setEmo(this,'Focused')"><span class="ei">🎯</span><span class="el">FOCUSED</span></button>
+            <button class="emo-btn" onclick="setEmo(this,'Calm')"><span class="ei">😌</span><span class="el">CALM</span></button>
+            <button class="emo-btn" onclick="setEmo(this,'Anxious')"><span class="ei">😰</span><span class="el">ANXIOUS</span></button>
+            <button class="emo-btn" onclick="setEmo(this,'FOMO')"><span class="ei">😤</span><span class="el">FOMO</span></button>
+            <button class="emo-btn" onclick="setEmo(this,'Greedy')"><span class="ei">🤑</span><span class="el">GREEDY</span></button>
+          </div>
+        </div>
+
+        <!-- Pre-trade Checklist -->
+        <div class="card" style="animation-delay:0.16s">
+          <div class="section-title">PRE-TRADE CHECKLIST</div>
+          <div class="checklist" id="checklist">
+            <div class="check-item" onclick="toggleCheck(this)"><div class="check-box"></div><span class="check-label">Checked overall market trend</span></div>
+            <div class="check-item" onclick="toggleCheck(this)"><div class="check-box"></div><span class="check-label">Identified key support/resistance</span></div>
+            <div class="check-item" onclick="toggleCheck(this)"><div class="check-box"></div><span class="check-label">Set stop loss before entry</span></div>
+            <div class="check-item" onclick="toggleCheck(this)"><div class="check-box"></div><span class="check-label">Calculated position size</span></div>
+            <div class="check-item" onclick="toggleCheck(this)"><div class="check-box"></div><span class="check-label">Risk ≤ 2% of account</span></div>
+            <div class="check-item" onclick="toggleCheck(this)"><div class="check-box"></div><span class="check-label">Emotionally ready to trade</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ ANALYTICS PAGE ═══════ -->
+  <div class="page" id="page-analytics">
+    <div class="stats-row" id="statsRow2"></div>
+
+    <!-- Broker Breakdown -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="section-title">BROKER BREAKDOWN</div>
+      <div class="broker-analytics-grid" id="brokerAnalyticsGrid">
+        <div style="color:var(--muted);font-family:'DM Mono',monospace;font-size:11px">No brokers added yet.</div>
+      </div>
+    </div>
+      <!-- Win/Loss -->
+      <div class="card">
+        <div class="section-title">WIN RATE</div>
+        <div class="ring-row">
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 36 36">
+              <circle class="ring-bg" cx="18" cy="18" r="15"/>
+              <circle class="ring-fill" id="winRing" cx="18" cy="18" r="15" stroke="#00e5a0"
+                stroke-dasharray="94.2" stroke-dashoffset="94.2"/>
+              <text class="ring-text" id="winRingTxt" x="18" y="18">0%</text>
+            </svg>
+            <span class="ring-label">WINS</span>
+          </div>
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 36 36">
+              <circle class="ring-bg" cx="18" cy="18" r="15"/>
+              <circle class="ring-fill" id="avgRing" cx="18" cy="18" r="15" stroke="#7c6af7"
+                stroke-dasharray="94.2" stroke-dashoffset="94.2"/>
+              <text class="ring-text" id="avgRingTxt" x="18" y="18">0</text>
+            </svg>
+            <span class="ring-label">AVG CONF</span>
+          </div>
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 36 36">
+              <circle class="ring-bg" cx="18" cy="18" r="15"/>
+              <circle class="ring-fill" id="ratingRing" cx="18" cy="18" r="15" stroke="#ffd166"
+                stroke-dasharray="94.2" stroke-dashoffset="94.2"/>
+              <text class="ring-text" id="ratingRingTxt" x="18" y="18">0</text>
+            </svg>
+            <span class="ring-label">AVG RATING</span>
+          </div>
+        </div>
+        <div class="win-bar"><div class="win-fill" id="winFill" style="width:0%"></div></div>
+        <div class="bar-labels"><span id="wlWin">W: 0</span><span id="wlLoss">L: 0</span><span id="wlBE">BE: 0</span></div>
+      </div>
+
+      <!-- Streaks -->
+      <div class="card" style="text-align:center">
+        <div class="section-title">CURRENT STREAK</div>
+        <div class="streak-display" id="streakDisp" style="color:var(--accent)">0W</div>
+        <div class="streak-label">MAX WIN STREAK: <span id="maxWin" style="color:var(--accent)">0</span> | MAX LOSS STREAK: <span id="maxLoss" style="color:var(--accent2)">0</span></div>
+        <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:10px">
+            <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);letter-spacing:1.5px;margin-bottom:4px">AVG WINNER</div>
+            <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;color:var(--accent)" id="avgWinner">$0</div>
+          </div>
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:10px">
+            <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);letter-spacing:1.5px;margin-bottom:4px">AVG LOSER</div>
+            <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;color:var(--accent2)" id="avgLoser">$0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Setup Performance -->
+      <div class="card">
+        <div class="section-title">BY SETUP</div>
+        <div class="setup-list" id="setupList"></div>
+      </div>
+    </div>
+
+    <!-- P&L Chart -->
+    <div class="analytics-mid">
+      <div class="card">
+        <div class="section-title">CUMULATIVE P&L</div>
+        <div class="big-chart">
+          <svg id="bigEqSvg" viewBox="0 0 600 200" preserveAspectRatio="none" style="width:100%;height:100%">
+            <defs>
+              <linearGradient id="beg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#00e5a0" stop-opacity="0.2"/>
+                <stop offset="100%" stop-color="#00e5a0" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <line id="bigZeroLine" x1="0" x2="600" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+            <path id="bigEqArea" fill="url(#beg)"/>
+            <path id="bigEqLine" fill="none" stroke="#00e5a0" stroke-width="1.5"/>
+          </svg>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-title">EXPECTANCY</div>
+        <div style="padding:10px 0">
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:14px;text-align:center">
+              <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);letter-spacing:1.5px">PROFIT FACTOR</div>
+              <div style="font-family:'Bebas Neue',sans-serif;font-size:38px;color:var(--accent3)" id="pfVal">—</div>
+            </div>
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:14px;text-align:center">
+              <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);letter-spacing:1.5px">EXPECTANCY / TRADE</div>
+              <div style="font-family:'Bebas Neue',sans-serif;font-size:38px" id="expVal">—</div>
+            </div>
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:14px;text-align:center">
+              <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);letter-spacing:1.5px">SHARPE (SIMPLIFIED)</div>
+              <div style="font-family:'Bebas Neue',sans-serif;font-size:38px;color:var(--accent4)" id="sharpeVal">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Heatmap + tables -->
+    <div class="analytics-bot">
+      <div class="card">
+        <div class="section-title">P&L HEATMAP (90 DAYS)</div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px">
+          <div class="heatmap-label">SUN</div><div class="heatmap-label">MON</div>
+          <div class="heatmap-label">TUE</div><div class="heatmap-label">WED</div>
+          <div class="heatmap-label">THU</div><div class="heatmap-label">FRI</div>
+          <div class="heatmap-label">SAT</div>
+        </div>
+        <div class="heatmap-grid" id="heatmap"></div>
+      </div>
+      <div class="card">
+        <div class="section-title">BEST TRADES</div>
+        <table class="table-sm"><thead><tr><th>Ticker</th><th>Setup</th><th>P&L</th><th>Date</th></tr></thead><tbody id="bestTbody"></tbody></table>
+      </div>
+      <div class="card">
+        <div class="section-title">WORST TRADES</div>
+        <table class="table-sm"><thead><tr><th>Ticker</th><th>Setup</th><th>P&L</th><th>Date</th></tr></thead><tbody id="worstTbody"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ RISK CALCULATOR PAGE ═══════ -->
+  <div class="page" id="page-risk">
+    <div style="max-width:600px;margin:0 auto">
+      <div class="card" style="margin-bottom:16px">
+        <div class="section-title">POSITION SIZE CALCULATOR</div>
+        <div class="risk-calc">
+          <div class="field"><label>Account Size ($)</label><input type="number" id="rc_acct" placeholder="50000" value="50000" oninput="calcRisk()"></div>
+          <div class="field"><label>Risk Per Trade (%)</label><input type="number" id="rc_risk" placeholder="2" value="2" step="0.1" oninput="calcRisk()"></div>
+          <div class="field"><label>Entry Price ($)</label><input type="number" id="rc_entry" placeholder="150.00" step="0.01" oninput="calcRisk()"></div>
+          <div class="field"><label>Stop Loss ($)</label><input type="number" id="rc_stop" placeholder="145.00" step="0.01" oninput="calcRisk()"></div>
+          <div class="field"><label>Target Price ($)</label><input type="number" id="rc_target" placeholder="165.00" step="0.01" oninput="calcRisk()"></div>
+          <div class="field"><label>Direction</label>
+            <select id="rc_dir" onchange="calcRisk()">
+              <option value="long">Long</option><option value="short">Short</option>
+            </select>
+          </div>
+          <div class="risk-result">
+            <div class="risk-result-val" id="rc_shares">—</div>
+            <div class="risk-result-label">RECOMMENDED SHARES</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px" id="rc_details"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">OPTIONS PREMIUM CALCULATOR</div>
+        <div class="risk-calc">
+          <div class="field"><label>Premium Paid (per contract)</label><input type="number" id="op_prem" placeholder="3.50" step="0.01" oninput="calcOptions()"></div>
+          <div class="field"><label>Contracts (#)</label><input type="number" id="op_contracts" placeholder="2" oninput="calcOptions()"></div>
+          <div class="field"><label>Target Premium ($)</label><input type="number" id="op_target" placeholder="6.00" step="0.01" oninput="calcOptions()"></div>
+          <div class="field"><label>Stop Premium ($)</label><input type="number" id="op_stop" placeholder="1.50" step="0.01" oninput="calcOptions()"></div>
+          <div class="risk-result">
+            <div class="risk-result-val" id="op_result">—</div>
+            <div class="risk-result-label">TOTAL RISK ($)</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px" id="op_details"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ EXPORT PAGE ═══════ -->
+  <div class="page" id="page-export">
+    <div style="max-width:700px;margin:0 auto">
+      <div class="card" style="margin-bottom:16px">
+        <div class="section-title">EXPORT DATA</div>
+        <p style="font-family:'DM Sans',sans-serif;font-size:13px;color:var(--muted3);margin-bottom:16px;line-height:1.6">Download your trading journal in multiple formats. All exports include full trade history with P&L, setup, notes, and performance metrics.</p>
+        <div class="export-grid">
+          <div class="export-card" onclick="exportExcel()">
+            <div class="export-icon">📊</div>
+            <div class="export-label">EXCEL</div>
+            <div class="export-sub">.xlsx with multiple sheets</div>
+          </div>
+          <div class="export-card" onclick="exportCSV()">
+            <div class="export-icon">📄</div>
+            <div class="export-label">CSV</div>
+            <div class="export-sub">Raw comma-separated data</div>
+          </div>
+          <div class="export-card" onclick="exportJSON()">
+            <div class="export-icon">🗂</div>
+            <div class="export-label">JSON</div>
+            <div class="export-sub">Full journal backup</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-title">IMPORT DATA</div>
+        <p style="font-family:'DM Sans',sans-serif;font-size:13px;color:var(--muted3);margin-bottom:16px;line-height:1.6">Restore a previously exported JSON backup. This will merge with your existing trades.</p>
+        <label style="display:block;padding:40px;background:var(--bg);border:2px dashed var(--border);border-radius:8px;text-align:center;cursor:pointer;transition:all 0.2s;font-family:'DM Mono',monospace;font-size:12px;color:var(--muted2);letter-spacing:1px" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted2)'">
+          📂 &nbsp; CLICK TO UPLOAD JSON BACKUP
+          <input type="file" accept=".json" style="display:none" onchange="importJSON(this)">
+        </label>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-title">EDIT TRADE</div>
+    <div class="form-row cols-3">
+      <div class="field"><label>Broker</label><select id="em_broker"><option value="">— No Broker —</option></select></div>
+      <div class="field"><label>Ticker</label><input id="em_ticker" type="text"></div>
+      <div class="field"><label>Entry $</label><input id="em_entry" type="number" step="0.01"></div>
+    </div>
+    <div class="form-row cols-3">
+      <div class="field"><label>Exit $</label><input id="em_exit" type="number" step="0.01"></div>
+    <div class="form-row cols-3">
+      <div class="field"><label>Qty</label><input id="em_qty" type="number"></div>
+      <div class="field"><label>Stop $</label><input id="em_stop" type="number" step="0.01"></div>
+      <div class="field"><label>Target $</label><input id="em_target" type="number" step="0.01"></div>
+    </div>
+    <div class="form-row cols-2">
+      <div class="field"><label>Setup</label>
+        <select id="em_setup">
+          <option value="">—</option>
+          <option>Breakout</option><option>Pullback</option><option>Reversal</option>
+          <option>Trend Follow</option><option>Gap & Go</option><option>VWAP Reclaim</option>
+          <option>Support/Resistance</option><option>Options Play</option>
+          <option>News Catalyst</option><option>Scalp</option><option>Earnings Play</option><option>Other</option>
+        </select>
+      </div>
+      <div class="field"><label>Status</label>
+        <select id="em_status"><option value="closed">Closed</option><option value="open">Open</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field"><label>Notes</label><textarea id="em_notes" style="height:70px"></textarea></div>
+      <div class="field"><label>Lessons</label><textarea id="em_lessons" style="height:70px"></textarea></div>
+    </div>
+    <input type="hidden" id="em_id">
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="saveEdit()">SAVE CHANGES</button>
+      <button class="btn-secondary" onclick="closeModal()">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<!-- Notification -->
+<div class="notif" id="notif">
+  <div class="notif-dot"></div>
+  <span id="notifMsg"></span>
+</div>
+
+<!-- Broker Modal -->
+<div class="broker-modal" id="brokerModal">
+  <div class="broker-modal-box">
+    <div class="broker-modal-title" id="brokerModalTitle">ADD BROKER</div>
+    <div class="field" style="margin-bottom:14px">
+      <label>Broker Name</label>
+      <input id="bm_name" type="text" placeholder="e.g. Zerodha, Groww, Angel One..." style="background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:10px 12px;font-family:'DM Mono',monospace;font-size:13px;outline:none;width:100%;transition:border-color 0.2s" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+    </div>
+    <div class="field" style="margin-bottom:14px">
+      <label>Account Type</label>
+      <select id="bm_type" style="background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:10px 12px;font-family:'DM Mono',monospace;font-size:12px;outline:none;width:100%;-webkit-appearance:none">
+        <option value="equity">Equity / Stocks</option>
+        <option value="futures">Futures & Options (F&O)</option>
+        <option value="crypto">Crypto</option>
+        <option value="forex">Forex</option>
+        <option value="commodity">Commodity</option>
+        <option value="multi">Multi-Asset</option>
+      </select>
+    </div>
+    <div class="field" style="margin-bottom:6px">
+      <label>Color</label>
+    </div>
+    <div class="color-palette" id="colorPalette"></div>
+    <input type="hidden" id="bm_color" value="#00e5a0">
+    <input type="hidden" id="bm_editId" value="">
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button class="btn-primary" onclick="saveBroker()">SAVE BROKER</button>
+      <button class="btn-secondary" onclick="closeBrokerModal()">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ──────────────────────────────────────
+// STATE
+// ──────────────────────────────────────
+let trades = JSON.parse(localStorage.getItem('tlp_trades') || '[]');
+let dailyNotesMap = JSON.parse(localStorage.getItem('tlp_notes') || '{}');
+let brokers = JSON.parse(localStorage.getItem('tlp_brokers') || '[]');
+let activeBroker = null; // null = All
+let direction = 'long';
+let emotion = null;
+let sortCol = 'date';
+let sortAsc = false;
+let filterMode = 'all';
+
+const BROKER_COLORS = [
+  '#00e5a0','#ff4d6d','#ffd166','#7c6af7','#38bdf8','#fb923c',
+  '#a3e635','#f472b6','#e879f9','#34d399','#60a5fa','#facc15',
+  '#f87171','#a78bfa','#2dd4bf','#c084fc'
+];
+
+// ──────────────────────────────────────
+// INIT
+// ──────────────────────────────────────
+const today = new Date().toISOString().split('T')[0];
+document.getElementById('f_date').value = today;
+document.getElementById('hdrDate').textContent = new Date().toLocaleDateString('en-US',{weekday:'short',year:'numeric',month:'short',day:'numeric'}).toUpperCase();
+
+const todayNotes = dailyNotesMap[today];
+if (todayNotes) document.getElementById('dailyNotes').value = todayNotes;
+
+// Build color palette
+const palette = document.getElementById('colorPalette');
+BROKER_COLORS.forEach(c => {
+  const sw = document.createElement('div');
+  sw.className = 'color-swatch';
+  sw.style.background = c;
+  sw.dataset.color = c;
+  sw.onclick = () => {
+    document.querySelectorAll('.color-swatch').forEach(s=>s.classList.remove('selected'));
+    sw.classList.add('selected');
+    document.getElementById('bm_color').value = c;
+  };
+  palette.appendChild(sw);
+});
+palette.firstChild.classList.add('selected');
+
+// ──────────────────────────────────────
+// BROKER MANAGEMENT
+// ──────────────────────────────────────
+function renderBrokerBar() {
+  const container = document.getElementById('brokerTabs');
+  // Compute per-broker PnL
+  const brokerPnL = {};
+  trades.filter(t=>t.status!=='open').forEach(t => {
+    const key = t.broker || '__none__';
+    const p = calcPnL(t);
+    if (p !== null) brokerPnL[key] = (brokerPnL[key]||0) + p;
+  });
+
+  // "All" tab
+  const totalPnL = Object.values(brokerPnL).reduce((a,b)=>a+b,0);
+  let html = `<button class="broker-tab ${activeBroker===null?'active':''}" style="--bc:var(--accent)" onclick="selectBroker(null)">
+    <div class="broker-dot"></div>
+    <span class="broker-name">ALL</span>
+    <span class="broker-pnl ${totalPnL>=0?'green':'red'}">${totalPnL>=0?'+':''}$${Math.abs(totalPnL).toFixed(0)}</span>
+  </button>`;
+
+  brokers.forEach(b => {
+    const pnl = brokerPnL[b.id] || 0;
+    const isActive = activeBroker === b.id;
+    html += `<button class="broker-tab ${isActive?'active':''}" style="--bc:${b.color}" onclick="selectBroker('${b.id}')">
+      <div class="broker-dot" style="background:${b.color}"></div>
+      <span class="broker-name">${b.name}</span>
+      <span class="broker-pnl ${pnl>=0?'green':'red'}">${pnl>=0?'+':''}$${Math.abs(pnl).toFixed(0)}</span>
+      <button class="broker-del" onclick="event.stopPropagation();editBroker('${b.id}')" title="Edit">✎</button>
+      <button class="broker-del" onclick="event.stopPropagation();deleteBroker('${b.id}')" title="Delete" style="background:rgba(255,77,109,0.15)">✕</button>
+    </button>`;
+  });
+
+  container.innerHTML = html;
+  updateBrokerSelects();
+}
+
+function updateBrokerSelects() {
+  const selects = ['f_broker','em_broker'];
+  selects.forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const curVal = sel.value;
+    sel.innerHTML = `<option value="">— All / No Broker —</option>` +
+      brokers.map(b=>`<option value="${b.id}" style="color:${b.color}">${b.name} (${b.type||''})</option>`).join('');
+    sel.value = curVal;
+    // Update border color based on selected broker
+    sel.onchange = () => {
+      const b = brokers.find(x=>x.id===sel.value);
+      sel.style.borderLeft = b ? `3px solid ${b.color}` : '3px solid var(--accent)';
+    };
+    const sel_b = brokers.find(x=>x.id===sel.value);
+    sel.style.borderLeft = sel_b ? `3px solid ${sel_b.color}` : '3px solid var(--accent)';
+  });
+}
+
+function selectBroker(id) {
+  activeBroker = id;
+  renderBrokerBar();
+  render();
+}
+
+function openBrokerModal(editId) {
+  document.getElementById('bm_editId').value = editId || '';
+  document.getElementById('brokerModalTitle').textContent = editId ? 'EDIT BROKER' : 'ADD BROKER';
+  if (editId) {
+    const b = brokers.find(x=>x.id===editId);
+    if (b) {
+      document.getElementById('bm_name').value = b.name;
+      document.getElementById('bm_type').value = b.type||'equity';
+      document.getElementById('bm_color').value = b.color;
+      document.querySelectorAll('.color-swatch').forEach(s=>{
+        s.classList.toggle('selected', s.dataset.color===b.color);
+      });
+    }
+  } else {
+    document.getElementById('bm_name').value = '';
+    document.getElementById('bm_type').value = 'equity';
+    document.getElementById('bm_color').value = '#00e5a0';
+    document.querySelectorAll('.color-swatch').forEach((s,i)=>s.classList.toggle('selected',i===0));
+  }
+  document.getElementById('brokerModal').classList.add('open');
+  setTimeout(()=>document.getElementById('bm_name').focus(),100);
+}
+
+function closeBrokerModal() {
+  document.getElementById('brokerModal').classList.remove('open');
+}
+
+function saveBroker() {
+  const name = document.getElementById('bm_name').value.trim();
+  const type = document.getElementById('bm_type').value;
+  const color = document.getElementById('bm_color').value;
+  const editId = document.getElementById('bm_editId').value;
+  if (!name) { document.getElementById('bm_name').focus(); return; }
+  if (editId) {
+    const b = brokers.find(x=>x.id===editId);
+    if (b) { b.name=name; b.type=type; b.color=color; }
+  } else {
+    brokers.push({ id: 'b_'+Date.now(), name, type, color });
+  }
+  saveBrokers();
+  closeBrokerModal();
+  renderBrokerBar();
+  notify((editId?'Broker updated: ':'Broker added: ')+name, 'success');
+}
+
+function editBroker(id) { openBrokerModal(id); }
+
+function deleteBroker(id) {
+  const b = brokers.find(x=>x.id===id);
+  if (!b) return;
+  if (!confirm(`Remove "${b.name}"? Trades will keep broker data but won't filter correctly.`)) return;
+  brokers = brokers.filter(x=>x.id!==id);
+  if (activeBroker===id) activeBroker=null;
+  saveBrokers();
+  renderBrokerBar();
+  render();
+  notify('Broker removed.', 'success');
+}
+
+function saveBrokers() {
+  localStorage.setItem('tlp_brokers', JSON.stringify(brokers));
+}
+
+function getBrokerById(id) { return brokers.find(b=>b.id===id); }
+
+// Close broker modal on outside click
+document.getElementById('brokerModal').addEventListener('click', e=>{
+  if (e.target===document.getElementById('brokerModal')) closeBrokerModal();
+});
+
+// ──────────────────────────────────────
+// NAV
+// ──────────────────────────────────────
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (name === 'analytics') renderAnalytics();
+}
+
+// ──────────────────────────────────────
+// DIRECTION & EMOTION
+// ──────────────────────────────────────
+function setDir(d) {
+  direction = d;
+  document.getElementById('btnL').className = 'dir-btn' + (d==='long' ? ' active-long' : '');
+  document.getElementById('btnS').className = 'dir-btn' + (d==='short' ? ' active-short' : '');
+}
+
+function setEmo(el, e) {
+  document.querySelectorAll('.emo-btn').forEach(b => b.classList.remove('sel'));
+  el.classList.add('sel');
+  emotion = e;
+}
+
+function toggleCheck(el) {
+  el.classList.toggle('checked');
+  const box = el.querySelector('.check-box');
+  box.textContent = el.classList.contains('checked') ? '✓' : '';
+}
+
+// ──────────────────────────────────────
+// R:R CALC
+// ──────────────────────────────────────
+function calcRR() {
+  const entry = parseFloat(document.getElementById('f_entry').value);
+  const stop = parseFloat(document.getElementById('f_stop').value);
+  const target = parseFloat(document.getElementById('f_target').value);
+  const disp = document.getElementById('rrDisplay');
+  if (!isNaN(entry) && !isNaN(stop) && !isNaN(target) && entry !== stop) {
+    const risk = Math.abs(entry - stop);
+    const reward = Math.abs(target - entry);
+    const rr = reward / risk;
+    disp.textContent = rr.toFixed(1) + ':1';
+    disp.style.color = rr >= 2 ? 'var(--accent)' : rr >= 1 ? 'var(--accent3)' : 'var(--accent2)';
+  } else {
+    disp.textContent = '—';
+    disp.style.color = 'var(--accent3)';
+  }
+}
+
+// ──────────────────────────────────────
+// PNL CALC
+// ──────────────────────────────────────
+function calcPnL(t) {
+  if (t.status === 'open' || isNaN(parseFloat(t.exit))) return null;
+  const mult = t.direction === 'long' ? 1 : -1;
+  return (parseFloat(t.exit) - parseFloat(t.entry)) * parseFloat(t.qty) * mult;
+}
+
+function calcPnLPct(t) {
+  const pnl = calcPnL(t);
+  if (pnl === null) return null;
+  return (pnl / (parseFloat(t.entry) * parseFloat(t.qty))) * 100;
+}
+
+// ──────────────────────────────────────
+// ADD TRADE
+// ──────────────────────────────────────
+function addTrade() {
+  const ticker = document.getElementById('f_ticker').value.trim().toUpperCase();
+  const entry = parseFloat(document.getElementById('f_entry').value);
+  const exit = parseFloat(document.getElementById('f_exit').value);
+  const qty = parseFloat(document.getElementById('f_qty').value);
+  const status = document.getElementById('f_status').value;
+
+  if (!ticker || isNaN(entry) || isNaN(qty)) { notify('Fill in Ticker, Entry, and Qty.', 'error'); return; }
+  if (status === 'closed' && isNaN(exit)) { notify('Exit price required for closed trades.', 'error'); return; }
+
+  const t = {
+    id: Date.now(),
+    ticker,
+    direction,
+    broker: document.getElementById('f_broker').value || null,
+    entry,
+    exit: isNaN(exit) ? null : exit,
+    stop: parseFloat(document.getElementById('f_stop').value) || null,
+    target: parseFloat(document.getElementById('f_target').value) || null,
+    qty,
+    setup: document.getElementById('f_setup').value,
+    tf: document.getElementById('f_tf').value,
+    date: document.getElementById('f_date').value,
+    status,
+    conf: parseInt(document.getElementById('f_conf').value),
+    rating: parseInt(document.getElementById('f_rating').value),
+    notes: document.getElementById('f_notes').value.trim(),
+    lessons: document.getElementById('f_lessons').value.trim(),
+    tags: document.getElementById('f_tags').value.split(',').map(x=>x.trim()).filter(Boolean),
+    emotion,
+    ts: Date.now()
+  };
+
+  trades.unshift(t);
+  save();
+
+  // clear fields
+  ['f_ticker','f_entry','f_exit','f_stop','f_target','f_qty','f_notes','f_lessons','f_tags'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f_conf').value = 5;
+  document.getElementById('confVal').textContent = '5';
+  document.getElementById('f_rating').value = 3;
+  document.getElementById('rrDisplay').textContent = '—';
+
+  notify(`${ticker} logged — P&L: ${calcPnL(t) !== null ? '$'+calcPnL(t).toFixed(2) : 'OPEN'}`, 'success');
+  render();
+}
+
+// ──────────────────────────────────────
+// DELETE / EDIT
+// ──────────────────────────────────────
+function deleteTrade(id) {
+  trades = trades.filter(t => t.id !== id);
+  save();
+  notify('Trade removed.', 'success');
+  render();
+}
+
+let editId = null;
+function openEdit(id) {
+  const t = trades.find(x => x.id === id);
+  if (!t) return;
+  editId = id;
+  document.getElementById('em_ticker').value = t.ticker;
+  document.getElementById('em_broker').value = t.broker || '';
+  const selBroker = brokers.find(b=>b.id===t.broker);
+  const emBrokerSel = document.getElementById('em_broker');
+  emBrokerSel.style.borderLeft = selBroker ? `3px solid ${selBroker.color}` : '3px solid var(--accent)';
+  document.getElementById('em_entry').value = t.entry;
+  document.getElementById('em_exit').value = t.exit || '';
+  document.getElementById('em_stop').value = t.stop || '';
+  document.getElementById('em_target').value = t.target || '';
+  document.getElementById('em_qty').value = t.qty;
+  document.getElementById('em_setup').value = t.setup || '';
+  document.getElementById('em_status').value = t.status || 'closed';
+  document.getElementById('em_notes').value = t.notes || '';
+  document.getElementById('em_lessons').value = t.lessons || '';
+  document.getElementById('editModal').classList.add('open');
+}
+function closeModal() { document.getElementById('editModal').classList.remove('open'); }
+function saveEdit() {
+  const t = trades.find(x => x.id === editId);
+  if (!t) return;
+  t.ticker = document.getElementById('em_ticker').value.toUpperCase();
+  t.broker = document.getElementById('em_broker').value || null;
+  t.entry = parseFloat(document.getElementById('em_entry').value);
+  t.exit = parseFloat(document.getElementById('em_exit').value) || null;
+  t.stop = parseFloat(document.getElementById('em_stop').value) || null;
+  t.target = parseFloat(document.getElementById('em_target').value) || null;
+  t.qty = parseFloat(document.getElementById('em_qty').value);
+  t.setup = document.getElementById('em_setup').value;
+  t.status = document.getElementById('em_status').value;
+  t.notes = document.getElementById('em_notes').value;
+  t.lessons = document.getElementById('em_lessons').value;
+  save();
+  closeModal();
+  notify('Trade updated.', 'success');
+  render();
+}
+
+// ──────────────────────────────────────
+// FILTER / SORT
+// ──────────────────────────────────────
+function setFilter(mode, btn) {
+  filterMode = mode;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+function sortBy(col) {
+  if (sortCol === col) sortAsc = !sortAsc;
+  else { sortCol = col; sortAsc = false; }
+  render();
+}
+
+function getFilteredTrades() {
+  const search = (document.getElementById('searchInput')?.value||'').toUpperCase();
+  const now = new Date();
+  return trades.filter(t => {
+    if (activeBroker !== null && t.broker !== activeBroker) return false;
+    if (search && !t.ticker.includes(search)) return false;
+    if (filterMode === 'today') return t.date === today;
+    if (filterMode === 'week') {
+      const d = new Date(t.date);
+      const startOfWeek = new Date(now); startOfWeek.setDate(now.getDate() - now.getDay());
+      return d >= startOfWeek;
+    }
+    if (filterMode === 'month') {
+      const d = new Date(t.date);
+      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    }
+    if (filterMode === 'open') return t.status === 'open';
+    return true;
+  }).sort((a, b) => {
+    let va, vb;
+    if (sortCol === 'date') { va = a.date; vb = b.date; }
+    else if (sortCol === 'ticker') { va = a.ticker; vb = b.ticker; }
+    else if (sortCol === 'pnl') { va = calcPnL(a)||0; vb = calcPnL(b)||0; }
+    else if (sortCol === 'pnlpct') { va = calcPnLPct(a)||0; vb = calcPnLPct(b)||0; }
+    else if (sortCol === 'conf') { va = a.conf||0; vb = b.conf||0; }
+    else if (sortCol === 'entry') { va = a.entry; vb = b.entry; }
+    else if (sortCol === 'qty') { va = a.qty; vb = b.qty; }
+    else { va = a.ts||0; vb = b.ts||0; }
+    return sortAsc ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
+  });
+}
+
+// ──────────────────────────────────────
+// RENDER
+// ──────────────────────────────────────
+function render() {
+  renderStats();
+  renderTrades();
+  renderEquityCurve();
+  renderBrokerBar();
+}
+
+function renderStats() {
+  const filteredForStats = activeBroker ? trades.filter(t=>t.broker===activeBroker) : trades;
+  const pnls = filteredForStats.filter(t=>t.status!=='open').map(t=>calcPnL(t)).filter(x=>x!==null);
+  const total = pnls.reduce((a,b)=>a+b,0);
+  const wins = pnls.filter(p=>p>0).length;
+  const losses = pnls.filter(p=>p<0).length;
+  const wr = pnls.length ? (wins/pnls.length*100).toFixed(0) : 0;
+  const avg = pnls.length ? total/pnls.length : 0;
+  const best = pnls.length ? Math.max(...pnls) : 0;
+  const openTrades = filteredForStats.filter(t=>t.status==='open').length;
+
+  const html = `
+    <div class="stat-card" style="--c:${total>=0?'var(--accent)':'var(--accent2)'}">
+      <div class="stat-label">Total P&L</div>
+      <div class="stat-value ${total>=0?'green':'red'}">${total>=0?'+':''}$${total.toFixed(0)}</div>
+      <div class="stat-sub">${pnls.length} CLOSED TRADES</div>
+    </div>
+    <div class="stat-card" style="--c:var(--accent3)">
+      <div class="stat-label">Win Rate</div>
+      <div class="stat-value gold">${wr}%</div>
+      <div class="stat-sub">${wins}W / ${losses}L</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg Trade</div>
+      <div class="stat-value ${avg>=0?'green':'red'}">${avg>=0?'+':''}$${avg.toFixed(0)}</div>
+      <div class="stat-sub">PER TRADE</div>
+    </div>
+    <div class="stat-card" style="--c:var(--accent)">
+      <div class="stat-label">Best Trade</div>
+      <div class="stat-value green">+$${best.toFixed(0)}</div>
+      <div class="stat-sub">SINGLE TRADE</div>
+    </div>
+    <div class="stat-card" style="--c:var(--accent4)">
+      <div class="stat-label">Total Trades</div>
+      <div class="stat-value purple">${filteredForStats.length}</div>
+      <div class="stat-sub">${openTrades} OPEN</div>
+    </div>
+    <div class="stat-card" style="--c:var(--accent2)">
+      <div class="stat-label">Max Drawdown</div>
+      <div class="stat-value red">$${calcMaxDD().toFixed(0)}</div>
+      <div class="stat-sub">FROM PEAK</div>
+    </div>
+  `;
+  document.getElementById('statsRow').innerHTML = html;
+  const r2 = document.getElementById('statsRow2');
+  if (r2) r2.innerHTML = html;
+}
+
+function calcMaxDD() {
+  const sorted = [...trades].filter(t=>t.status!=='open').sort((a,b)=>a.date.localeCompare(b.date));
+  let peak = 0, maxDD = 0, cum = 0;
+  for (const t of sorted) {
+    const p = calcPnL(t);
+    if (p === null) continue;
+    cum += p;
+    if (cum > peak) peak = cum;
+    const dd = peak - cum;
+    if (dd > maxDD) maxDD = dd;
+  }
+  return maxDD;
+}
+
+function renderTrades() {
+  const filtered = getFilteredTrades();
+  document.getElementById('tradeCount').textContent = `${filtered.length} TRADES`;
+  const tbody = document.getElementById('tradesTbody');
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="14"><div class="empty-state"><div class="empty-icon">📋</div>No trades match your filter.</div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map((t,i) => {
+    const pnl = calcPnL(t);
+    const pnlPct = calcPnLPct(t);
+    const pnlStr = pnl === null ? '<span class="badge open">OPEN</span>' : `<span class="pnl-cell ${pnl>=0?'pos':'neg'}">${pnl>=0?'+':''}$${pnl.toFixed(2)}</span>`;
+    const pctStr = pnlPct === null ? '—' : `<span class="${pnlPct>=0?'green':'red'}">${pnlPct>=0?'+':''}${pnlPct.toFixed(1)}%</span>`;
+    const stars = '★'.repeat(t.rating||0) + '☆'.repeat(5-(t.rating||0));
+    const tags = (t.tags||[]).map(tag=>`<span class="tag">${tag}</span>`).join('');
+    const broker = getBrokerById(t.broker);
+    const brokerCell = broker
+      ? `<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;background:${broker.color}18;border:1px solid ${broker.color}55;border-radius:3px;font-family:'DM Mono',monospace;font-size:10px;color:${broker.color}"><span style="width:6px;height:6px;background:${broker.color};border-radius:50%;display:inline-block;flex-shrink:0"></span>${broker.name}</span>`
+      : '<span style="color:var(--muted);font-size:11px">—</span>';
+    return `<tr class="tr-row ${t.status==='open'?'open-trade-row':''}" style="animation-delay:${i*0.02}s">
+      <td style="color:var(--muted2);font-size:11px">${t.date}</td>
+      <td>${brokerCell}</td>
+      <td class="ticker-cell">${t.ticker}</td>
+      <td><span class="badge ${t.direction}">${t.direction.toUpperCase()}</span></td>
+      <td>$${parseFloat(t.entry).toFixed(2)}</td>
+      <td>${t.exit ? '$'+parseFloat(t.exit).toFixed(2) : '—'}</td>
+      <td style="color:var(--muted2)">${t.stop ? '$'+parseFloat(t.stop).toFixed(2) : '—'}</td>
+      <td>${t.qty}</td>
+      <td>${pnlStr}</td>
+      <td>${pctStr}</td>
+      <td style="color:var(--muted2);font-size:11px">${t.setup||'—'}</td>
+      <td style="color:var(--muted3)">${t.conf||'—'}/10</td>
+      <td class="stars">${stars}</td>
+      <td><div class="tags-wrap">${tags}</div></td>
+      <td><div class="row-actions">
+        <button class="btn-sm btn-edit" onclick="openEdit(${t.id})">✎</button>
+        <button class="btn-sm btn-del" onclick="deleteTrade(${t.id})">✕</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderEquityCurve() {
+  const sorted = [...trades].filter(t=>t.status!=='open').sort((a,b)=>a.date.localeCompare(b.date));
+  let cum = 0;
+  const pts = [0, ...sorted.map(t=>{ const p=calcPnL(t); cum+=p||0; return cum; })];
+  drawCurve(pts,'eqLine','eqArea',340,90);
+}
+
+function drawCurve(points,lineId,areaId,W,H,zeroLineId) {
+  const line = document.getElementById(lineId);
+  const area = document.getElementById(areaId);
+  if (!line || !area || points.length < 2) {
+    if(line) line.setAttribute('d','');
+    if(area) area.setAttribute('d','');
+    return;
+  }
+  const min = Math.min(...points), max = Math.max(...points);
+  const range = max - min || 1;
+  const pad = 8;
+  const getX = i => (i/(points.length-1))*W;
+  const getY = v => H - pad - ((v-min)/range)*(H-pad*2);
+
+  if (zeroLineId) {
+    const zl = document.getElementById(zeroLineId);
+    if (zl) { const zy = getY(0); zl.setAttribute('y1',zy); zl.setAttribute('y2',zy); }
+  }
+
+  let d = `M ${getX(0)} ${getY(points[0])}`;
+  for (let i=1; i<points.length; i++) {
+    const cpx = (getX(i-1)+getX(i))/2;
+    d += ` C ${cpx} ${getY(points[i-1])}, ${cpx} ${getY(points[i])}, ${getX(i)} ${getY(points[i])}`;
+  }
+  line.setAttribute('d', d);
+  area.setAttribute('d', d + ` L ${getX(points.length-1)} ${H} L ${getX(0)} ${H} Z`);
+}
+
+// ──────────────────────────────────────
+// ANALYTICS
+// ──────────────────────────────────────
+function renderAnalytics() {
+  // Broker breakdown
+  const brokerGrid = document.getElementById('brokerAnalyticsGrid');
+  if (brokerGrid) {
+    if (!brokers.length) {
+      brokerGrid.innerHTML = `<div style="color:var(--muted);font-family:'DM Mono',monospace;font-size:11px;padding:8px">No brokers added yet. Add brokers from the bar above.</div>`;
+    } else {
+      const brokerStats = brokers.map(b => {
+        const bTrades = trades.filter(t=>t.broker===b.id && t.status!=='open');
+        const bPnls = bTrades.map(t=>calcPnL(t)).filter(x=>x!==null);
+        const total = bPnls.reduce((a,v)=>a+v,0);
+        const wins = bPnls.filter(p=>p>0).length;
+        const wr = bPnls.length ? (wins/bPnls.length*100).toFixed(0) : 0;
+        const openCount = trades.filter(t=>t.broker===b.id&&t.status==='open').length;
+        return { b, total, trades: bTrades.length, wr, openCount };
+      });
+      brokerGrid.innerHTML = `
+        ${brokerStats.map(({b,total,trades:tc,wr,openCount})=>`
+          <div class="broker-stat-card" style="--bc:${b.color}">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <div style="width:10px;height:10px;border-radius:50%;background:${b.color}"></div>
+                <span class="broker-stat-name" style="margin-bottom:0">${b.name}</span>
+              </div>
+              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);padding:2px 6px;border:1px solid var(--border);border-radius:3px">${b.type||'equity'}</span>
+            </div>
+            <div class="broker-stat-pnl ${total>=0?'green':'red'}">${total>=0?'+':''}$${Math.abs(total).toFixed(0)}</div>
+            <div class="broker-stat-sub">${tc} trades &nbsp;·&nbsp; ${wr}% win rate${openCount?` &nbsp;·&nbsp; <span style="color:var(--accent3)">${openCount} open</span>`:''}</div>
+          </div>`).join('')}
+        <div class="broker-stat-card" style="--bc:var(--muted);cursor:pointer;border-style:dashed" onclick="openBrokerModal()">
+          <div style="text-align:center;padding:10px 0;color:var(--muted2);font-family:'DM Mono',monospace;font-size:11px">+ ADD BROKER</div>
+        </div>`;
+    }
+  }
+
+  const closed = trades.filter(t=>t.status!=='open' && (activeBroker===null || t.broker===activeBroker));
+  const pnls = closed.map(t=>calcPnL(t)).filter(x=>x!==null);
+  const wins = pnls.filter(p=>p>0);
+  const losses = pnls.filter(p=>p<0);
+  const be = pnls.filter(p=>p===0);
+  const wr = pnls.length ? wins.length/pnls.length : 0;
+
+  // Win rate ring
+  const circ = 94.2;
+  document.getElementById('winRing').style.strokeDashoffset = circ - circ*wr;
+  document.getElementById('winRingTxt').textContent = Math.round(wr*100)+'%';
+  document.getElementById('wlWin').textContent = 'W: '+wins.length;
+  document.getElementById('wlLoss').textContent = 'L: '+losses.length;
+  document.getElementById('wlBE').textContent = 'BE: '+be.length;
+  document.getElementById('winFill').style.width = (wr*100)+'%';
+
+  // Avg conf ring
+  const avgConf = closed.length ? closed.reduce((a,t)=>a+(t.conf||0),0)/closed.length : 0;
+  document.getElementById('avgRing').style.strokeDashoffset = circ - circ*(avgConf/10);
+  document.getElementById('avgRingTxt').textContent = avgConf.toFixed(1);
+
+  // Avg rating ring
+  const avgRat = closed.length ? closed.reduce((a,t)=>a+(t.rating||0),0)/closed.length : 0;
+  document.getElementById('ratingRing').style.strokeDashoffset = circ - circ*(avgRat/5);
+  document.getElementById('ratingRingTxt').textContent = avgRat.toFixed(1);
+
+  // Streak
+  const sortedClosed = [...closed].sort((a,b)=>a.date.localeCompare(b.date));
+  let curStreak = 0, curType = 'W', maxW = 0, maxL = 0, tempW = 0, tempL = 0;
+  for (let i=sortedClosed.length-1; i>=0; i--) {
+    const p = calcPnL(sortedClosed[i]);
+    if (i === sortedClosed.length-1) { curType = p>=0?'W':'L'; curStreak=1; tempW=0; tempL=0; }
+    else { if ((p>=0 && curType==='W')||(p<0 && curType==='L')) curStreak++; else break; }
+  }
+  // full streaks
+  let tw=0,tl=0;
+  for (const t of sortedClosed) {
+    const p=calcPnL(t);
+    if(p>=0){tw++;tl=0;if(tw>maxW)maxW=tw;}else{tl++;tw=0;if(tl>maxL)maxL=tl;}
+  }
+  const sd = document.getElementById('streakDisp');
+  sd.textContent = curStreak + (curType==='W'?'W':'L');
+  sd.style.color = curType==='W' ? 'var(--accent)' : 'var(--accent2)';
+  document.getElementById('maxWin').textContent = maxW;
+  document.getElementById('maxLoss').textContent = maxL;
+
+  const avgWinner = wins.length ? wins.reduce((a,b)=>a+b,0)/wins.length : 0;
+  const avgLoser = losses.length ? losses.reduce((a,b)=>a+b,0)/losses.length : 0;
+  document.getElementById('avgWinner').textContent = '+$'+avgWinner.toFixed(0);
+  document.getElementById('avgLoser').textContent = '$'+avgLoser.toFixed(0);
+
+  // Profit factor & expectancy
+  const grossWin = wins.reduce((a,b)=>a+b,0);
+  const grossLoss = Math.abs(losses.reduce((a,b)=>a+b,0));
+  const pf = grossLoss ? (grossWin/grossLoss).toFixed(2) : '∞';
+  document.getElementById('pfVal').textContent = pf;
+  document.getElementById('pfVal').style.color = parseFloat(pf)>=1 ? 'var(--accent)' : 'var(--accent2)';
+
+  const exp = pnls.length ? pnls.reduce((a,b)=>a+b,0)/pnls.length : 0;
+  const expEl = document.getElementById('expVal');
+  expEl.textContent = (exp>=0?'+':'')+'$'+exp.toFixed(2);
+  expEl.style.color = exp>=0 ? 'var(--accent)' : 'var(--accent2)';
+
+  // Sharpe (simplified: mean/std)
+  if (pnls.length > 1) {
+    const mean = exp;
+    const std = Math.sqrt(pnls.reduce((a,b)=>a+Math.pow(b-mean,2),0)/pnls.length);
+    const sharpe = std ? (mean/std).toFixed(2) : '—';
+    const sv = document.getElementById('sharpeVal');
+    sv.textContent = sharpe;
+    sv.style.color = parseFloat(sharpe)>=0 ? 'var(--accent4)' : 'var(--accent2)';
+  }
+
+  // Setup performance
+  const setupMap = {};
+  closed.forEach(t => {
+    const s = t.setup || 'Unknown';
+    if (!setupMap[s]) setupMap[s] = { pnls:[], wins:0 };
+    const p = calcPnL(t);
+    if (p !== null) { setupMap[s].pnls.push(p); if(p>0)setupMap[s].wins++; }
+  });
+  const maxSetupPnL = Math.max(...Object.values(setupMap).map(v=>Math.abs(v.pnls.reduce((a,b)=>a+b,0))),1);
+  const setupRows = Object.entries(setupMap).sort((a,b)=>b[1].pnls.reduce((x,y)=>x+y,0)-a[1].pnls.reduce((x,y)=>x+y,0));
+  document.getElementById('setupList').innerHTML = setupRows.map(([name,data])=>{
+    const total = data.pnls.reduce((a,b)=>a+b,0);
+    const pct = Math.abs(total)/maxSetupPnL*100;
+    const wr2 = data.pnls.length ? (data.wins/data.pnls.length*100).toFixed(0) : 0;
+    return `<div class="setup-row">
+      <span class="setup-name">${name.length>14?name.slice(0,12)+'...':name}</span>
+      <div class="setup-bar-wrap"><div class="setup-bar" style="width:${pct}%;background:${total>=0?'var(--accent)':'var(--accent2)'}"></div></div>
+      <span class="setup-val ${total>=0?'green':'red'}">${total>=0?'+':''}$${Math.abs(total).toFixed(0)}</span>
+    </div>`;
+  }).join('') || '<div style="color:var(--muted);font-family:DM Mono,monospace;font-size:11px">No data</div>';
+
+  // Big equity curve
+  const pts = [0,...sortedClosed.map((t,_,arr)=>{let c=0;for(let i=0;i<arr.indexOf(t)+1;i++)c+=(calcPnL(arr[i])||0);return c;})];
+  drawCurve(pts,'bigEqLine','bigEqArea',600,200,'bigZeroLine');
+  // Fix zero line color based on whether negative values exist
+  const bigLine = document.getElementById('bigEqLine');
+  const hasNeg = pts.some(p=>p<0);
+  if (bigLine) bigLine.setAttribute('stroke', pts[pts.length-1]>=0?'var(--accent)':'var(--accent2)');
+
+  // Best/worst
+  const sorted2 = [...closed].map(t=>({...t,pnl:calcPnL(t)||0})).sort((a,b)=>b.pnl-a.pnl);
+  const makeRows = arr => arr.map(t=>`<tr>
+    <td>${t.ticker}</td>
+    <td style="color:var(--muted2)">${t.setup||'—'}</td>
+    <td class="${t.pnl>=0?'green':'red'}">${t.pnl>=0?'+':''}$${t.pnl.toFixed(2)}</td>
+    <td style="color:var(--muted2);font-size:10px">${t.date}</td>
+  </tr>`).join('') || '<tr><td colspan="4" style="color:var(--muted);font-size:11px">No data</td></tr>';
+  document.getElementById('bestTbody').innerHTML = makeRows(sorted2.slice(0,5));
+  document.getElementById('worstTbody').innerHTML = makeRows(sorted2.slice(-5).reverse());
+
+  // Heatmap
+  renderHeatmap();
+}
+
+function renderHeatmap() {
+  const hm = document.getElementById('heatmap');
+  if (!hm) return;
+  const now = new Date();
+  const days = 91;
+  const startDate = new Date(now);
+  startDate.setDate(now.getDate() - days + 1);
+
+  // Group by date
+  const byDate = {};
+  trades.filter(t=>t.status!=='open').forEach(t => {
+    const p = calcPnL(t);
+    if (p===null) return;
+    if (!byDate[t.date]) byDate[t.date] = 0;
+    byDate[t.date] += p;
+  });
+
+  // Find start sunday
+  const start = new Date(startDate);
+  start.setDate(start.getDate() - start.getDay());
+
+  let cells = '';
+  const cur = new Date(start);
+  while (cur <= now) {
+    const ds = cur.toISOString().split('T')[0];
+    const pnl = byDate[ds];
+    let cls = '';
+    let tip = ds;
+    if (cur > now) { cls = ''; }
+    else if (pnl === undefined) { cls = ''; tip = ds + ': no trades'; }
+    else if (pnl > 0) { cls = 'profit'; tip = ds + ': +$'+pnl.toFixed(0); }
+    else if (pnl < 0) { cls = 'loss'; tip = ds + ': $'+pnl.toFixed(0); }
+    else { cls = 'break'; tip = ds + ': breakeven'; }
+    cells += `<div class="heatmap-day ${cls}" data-tip="${tip}"></div>`;
+    cur.setDate(cur.getDate()+1);
+  }
+  hm.innerHTML = cells;
+}
+
+// ──────────────────────────────────────
+// RISK CALCULATOR
+// ──────────────────────────────────────
+function calcRisk() {
+  const acct = parseFloat(document.getElementById('rc_acct').value)||0;
+  const risk = parseFloat(document.getElementById('rc_risk').value)||0;
+  const entry = parseFloat(document.getElementById('rc_entry').value)||0;
+  const stop = parseFloat(document.getElementById('rc_stop').value)||0;
+  const target = parseFloat(document.getElementById('rc_target').value)||0;
+
+  const riskAmt = acct * risk / 100;
+  const stopDist = Math.abs(entry - stop);
+  const rewardDist = Math.abs(target - entry);
+  const shares = stopDist ? Math.floor(riskAmt / stopDist) : 0;
+  const posSize = shares * entry;
+  const rr = stopDist ? (rewardDist/stopDist).toFixed(2) : '—';
+  const maxProfit = shares * rewardDist;
+  const maxLoss = shares * stopDist;
+
+  document.getElementById('rc_shares').textContent = shares.toLocaleString();
+
+  const details = [
+    {label:'Risk Amount',val:'$'+riskAmt.toFixed(0),c:'var(--accent2)'},
+    {label:'Position Size',val:'$'+posSize.toFixed(0),c:'var(--text)'},
+    {label:'R:R Ratio',val:rr+':1',c:parseFloat(rr)>=2?'var(--accent)':'var(--accent3)'},
+    {label:'Max Profit',val:'+$'+maxProfit.toFixed(0),c:'var(--accent)'},
+  ];
+  document.getElementById('rc_details').innerHTML = details.map(d=>`
+    <div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px;text-align:center">
+      <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);letter-spacing:1.5px;margin-bottom:4px">${d.label}</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;color:${d.c}">${d.val}</div>
+    </div>`).join('');
+}
+
+function calcOptions() {
+  const prem = parseFloat(document.getElementById('op_prem').value)||0;
+  const contracts = parseFloat(document.getElementById('op_contracts').value)||0;
+  const target = parseFloat(document.getElementById('op_target').value)||0;
+  const stop = parseFloat(document.getElementById('op_stop').value)||0;
+  const totalCost = prem * contracts * 100;
+  const profitAmt = (target - prem) * contracts * 100;
+  const lossAmt = (prem - stop) * contracts * 100;
+  const rr = lossAmt ? (profitAmt/lossAmt).toFixed(2) : '—';
+  document.getElementById('op_result').textContent = '$'+totalCost.toFixed(0);
+  document.getElementById('op_details').innerHTML = [
+    {label:'Max Profit',val:'+$'+profitAmt.toFixed(0),c:'var(--accent)'},
+    {label:'Max Loss (stop)',val:'$'+lossAmt.toFixed(0),c:'var(--accent2)'},
+    {label:'R:R',val:rr+':1',c:'var(--accent3)'},
+  ].map(d=>`<div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px;text-align:center">
+    <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);letter-spacing:1.5px;margin-bottom:4px">${d.label}</div>
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;color:${d.c}">${d.val}</div>
+  </div>`).join('');
+}
+
+// ──────────────────────────────────────
+// EXPORT
+// ──────────────────────────────────────
+function exportExcel() {
+  if (!trades.length) { notify('No trades to export.', 'error'); return; }
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: All Trades
+  const rows = trades.map(t => {
+    const pnl = calcPnL(t);
+    const pct = calcPnLPct(t);
+    const broker = getBrokerById(t.broker);
+    return {
+      Date: t.date, Broker: broker ? broker.name : '', Ticker: t.ticker, Direction: t.direction.toUpperCase(),
+      Status: (t.status||'closed').toUpperCase(),
+      Entry: t.entry, Exit: t.exit||'', StopLoss: t.stop||'', Target: t.target||'',
+      Qty: t.qty, 'P&L ($)': pnl !== null ? parseFloat(pnl.toFixed(2)) : 'OPEN',
+      'P&L (%)': pct !== null ? parseFloat(pct.toFixed(2)) : 'OPEN',
+      Setup: t.setup||'', Timeframe: t.tf||'',
+      Confidence: t.conf||'', Rating: t.rating||'',
+      Tags: (t.tags||[]).join(', '), Emotion: t.emotion||'',
+      Notes: t.notes||'', Lessons: t.lessons||''
+    };
+  });
+  const ws1 = XLSX.utils.json_to_sheet(rows);
+  ws1['!cols'] = [{wch:12},{wch:8},{wch:10},{wch:8},{wch:10},{wch:10},{wch:10},{wch:10},{wch:8},{wch:12},{wch:10},{wch:16},{wch:10},{wch:10},{wch:8},{wch:22},{wch:12},{wch:36},{wch:36}];
+  XLSX.utils.book_append_sheet(wb, ws1, 'All Trades');
+
+  // Sheet 2: Summary Stats
+  const pnls = trades.filter(t=>t.status!=='open').map(t=>calcPnL(t)).filter(x=>x!==null);
+  const wins = pnls.filter(p=>p>0);
+  const losses = pnls.filter(p=>p<0);
+  const summary = [
+    {Metric:'Total Trades', Value: trades.length},
+    {Metric:'Closed Trades', Value: pnls.length},
+    {Metric:'Open Trades', Value: trades.filter(t=>t.status==='open').length},
+    {Metric:'Total P&L ($)', Value: parseFloat(pnls.reduce((a,b)=>a+b,0).toFixed(2))},
+    {Metric:'Win Rate (%)', Value: pnls.length ? parseFloat((wins.length/pnls.length*100).toFixed(1)) : 0},
+    {Metric:'Wins', Value: wins.length},
+    {Metric:'Losses', Value: losses.length},
+    {Metric:'Avg Win ($)', Value: wins.length ? parseFloat((wins.reduce((a,b)=>a+b,0)/wins.length).toFixed(2)) : 0},
+    {Metric:'Avg Loss ($)', Value: losses.length ? parseFloat((losses.reduce((a,b)=>a+b,0)/losses.length).toFixed(2)) : 0},
+    {Metric:'Best Trade ($)', Value: pnls.length ? parseFloat(Math.max(...pnls).toFixed(2)) : 0},
+    {Metric:'Worst Trade ($)', Value: pnls.length ? parseFloat(Math.min(...pnls).toFixed(2)) : 0},
+    {Metric:'Avg Trade ($)', Value: pnls.length ? parseFloat((pnls.reduce((a,b)=>a+b,0)/pnls.length).toFixed(2)) : 0},
+    {Metric:'Max Drawdown ($)', Value: parseFloat(calcMaxDD().toFixed(2))},
+    {Metric:'Export Date', Value: new Date().toLocaleString()},
+  ];
+  const ws2 = XLSX.utils.json_to_sheet(summary);
+  ws2['!cols'] = [{wch:22},{wch:16}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Summary');
+
+  // Sheet 3: By Setup
+  const setupMap = {};
+  trades.filter(t=>t.status!=='open').forEach(t => {
+    const s = t.setup||'Unknown';
+    if (!setupMap[s]) setupMap[s] = {trades:0,wins:0,pnl:0};
+    const p = calcPnL(t);
+    if (p!==null) { setupMap[s].trades++; if(p>0)setupMap[s].wins++; setupMap[s].pnl+=p; }
+  });
+  const setupRows = Object.entries(setupMap).map(([name,d])=>({
+    Setup:name, Trades:d.trades, Wins:d.wins, Losses:d.trades-d.wins,
+    'Win Rate(%)':d.trades?parseFloat((d.wins/d.trades*100).toFixed(1)):0,
+    'Total P&L($)':parseFloat(d.pnl.toFixed(2)),
+    'Avg P&L($)':d.trades?parseFloat((d.pnl/d.trades).toFixed(2)):0
+  }));
+  const ws3 = XLSX.utils.json_to_sheet(setupRows);
+  ws3['!cols'] = [{wch:20},{wch:8},{wch:6},{wch:8},{wch:12},{wch:14},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws3, 'By Setup');
+
+  // Sheet 4: Daily Notes
+  const notesRows = Object.entries(dailyNotesMap).sort().map(([date,notes])=>({Date:date, Notes:notes}));
+  const ws4 = XLSX.utils.json_to_sheet(notesRows.length ? notesRows : [{Date:'—',Notes:'No notes saved'}]);
+  ws4['!cols'] = [{wch:12},{wch:60}];
+  XLSX.utils.book_append_sheet(wb, ws4, 'Daily Notes');
+
+  XLSX.writeFile(wb, `TradeLog_Export_${today}.xlsx`);
+  notify('Excel exported successfully!', 'success');
+}
+
+function exportCSV() {
+  if (!trades.length) { notify('No trades to export.', 'error'); return; }
+  const headers = ['Date','Ticker','Direction','Entry','Exit','StopLoss','Target','Qty','PnL','PnLPct','Setup','Timeframe','Confidence','Rating','Notes','Lessons','Tags'];
+  const rows = trades.map(t => {
+    const pnl = calcPnL(t);
+    const pct = calcPnLPct(t);
+    return [t.date,t.ticker,t.direction,t.entry,t.exit||'',t.stop||'',t.target||'',t.qty,
+      pnl!==null?pnl.toFixed(2):'OPEN', pct!==null?pct.toFixed(2):'OPEN',
+      t.setup||'',t.tf||'',t.conf||'',t.rating||'',
+      '"'+(t.notes||'').replace(/"/g,"'")+'"','"'+(t.lessons||'').replace(/"/g,"'")+'"',
+      '"'+(t.tags||[]).join(',')+'"'];
+  });
+  const csv = [headers.join(','), ...rows.map(r=>r.join(','))].join('\n');
+  download(`TradeLog_${today}.csv`, csv, 'text/csv');
+  notify('CSV exported!', 'success');
+}
+
+function exportJSON() {
+  const data = { trades, brokers, dailyNotes: dailyNotesMap, exportedAt: new Date().toISOString() };
+  download(`TradeLog_Backup_${today}.json`, JSON.stringify(data, null, 2), 'application/json');
+  notify('JSON backup exported!', 'success');
+}
+
+function importJSON(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.trades) {
+        const existing = new Set(trades.map(t=>t.id));
+        const newTrades = data.trades.filter(t=>!existing.has(t.id));
+        trades = [...trades, ...newTrades];
+        if (data.dailyNotes) Object.assign(dailyNotesMap, data.dailyNotes);
+        if (data.brokers) {
+          const existingBrokerIds = new Set(brokers.map(b=>b.id));
+          const newBrokers = data.brokers.filter(b=>!existingBrokerIds.has(b.id));
+          brokers = [...brokers, ...newBrokers];
+          saveBrokers();
+        }
+        save();
+        notify(`Imported ${newTrades.length} new trades!`, 'success');
+        render();
+      } else { notify('Invalid backup file.', 'error'); }
+    } catch { notify('Failed to parse JSON.', 'error'); }
+  };
+  reader.readAsText(file);
+}
+
+function download(filename, data, type) {
+  const blob = new Blob([data], {type});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ──────────────────────────────────────
+// MISC
+// ──────────────────────────────────────
+function saveDailyNotes() {
+  dailyNotesMap[today] = document.getElementById('dailyNotes').value;
+  localStorage.setItem('tlp_notes', JSON.stringify(dailyNotesMap));
+  notify('Daily notes saved.', 'success');
+}
+
+function save() {
+  localStorage.setItem('tlp_trades', JSON.stringify(trades));
+}
+
+let notifTimer;
+function notify(msg, type='success') {
+  const n = document.getElementById('notif');
+  n.className = 'notif ' + type;
+  document.getElementById('notifMsg').textContent = msg;
+  n.classList.add('show');
+  clearTimeout(notifTimer);
+  notifTimer = setTimeout(()=>n.classList.remove('show'), 3000);
+}
+
+// Close modal on outside click
+document.getElementById('editModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('editModal')) closeModal();
+});
+
+// Init
+calcRisk();
+renderBrokerBar();
+render();
+</script>
+</body>
+</html>
